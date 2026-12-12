@@ -214,12 +214,6 @@
       <button data-preset="burning">Burning Man noon</button>
     </div>
     <div class="speed">
-      Time speed:
-      <select id="speedSelect">
-        <option value="1">Real time</option>
-        <option value="10">10× (1 min = 10 min)</option>
-        <option value="60" selected>60× (1 min = 1 hour)</option>
-      </select>
       <button class="secondary" id="simResetBtn">Restart</button>
     </div>
   </div>
@@ -681,7 +675,6 @@ function showSliders() {
 $("airSlider").addEventListener("input", e => { sim.airF = +e.target.value; showSliders(); });
 $("rhSlider").addEventListener("input", e => { sim.rh = +e.target.value; showSliders(); });
 $("sunSlider").addEventListener("input", e => { sim.sun = +e.target.value; showSliders(); });
-$("speedSelect").addEventListener("change", e => { sim.speed = +e.target.value; showSpeed(); });
 document.querySelectorAll("[data-preset]").forEach(btn =>
   btn.addEventListener("click", () => { Object.assign(sim, PRESETS[btn.dataset.preset]); showSliders(); }));
 $("simResetBtn").addEventListener("click", () => {

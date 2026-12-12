@@ -15,10 +15,15 @@
     --globe: #e0692b;
     --humid: #3aa57a;
     --wb: #7a5cc7;
+    --wbgt: #1d2433;
     --ok: #2e9e5b;
     --warn: #e0a400;
     --danger: #d23b3b;
     --sim: #7a5cc7;
+    --cool: #218c9e;
+    --arrow: #9aa1ae;
+    --measured-bg: #eef5fd;
+    --calc-bg: #f3effc;
   }
   * { box-sizing: border-box; }
   body {
@@ -46,27 +51,70 @@
   .mode-toggle button.active { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .mode-toggle button.active.sim { color: var(--sim); }
 
-  main {
-    display: grid; gap: 20px; padding: 24px 28px;
-    grid-template-columns: 2fr 1fr;
-  }
+  main { display: flex; flex-direction: column; gap: 20px; padding: 24px 28px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
   .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
   .badge { display: none; font-size: 11px; letter-spacing: .04em; background: #efeafb; color: var(--sim); padding: 2px 8px; border-radius: 6px; }
   body.sim-mode .badge { display: inline-block; }
-  .charts { display: flex; flex-direction: column; gap: 20px; }
-  canvas { width: 100%; height: 220px; display: block; }
-  .legend { display: flex; gap: 18px; font-size: 13px; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
-  .legend span::before { content: ""; display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: var(--c); }
 
-  .side { display: flex; flex-direction: column; gap: 20px; }
-  .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .readout .label { font-size: 13px; color: var(--muted); }
-  .readout .value { font-size: 34px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .readout .sub { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* Simulator controls bar */
+  .sim-bar { display: none; border-color: #d9cff3; }
+  body.sim-mode .sim-bar { display: flex; }
+  .sim-bar { flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+  .sim-bar h2 { color: var(--sim); margin: 0; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; }
+  .presets button { background: #f1edfb; color: var(--sim); padding: 8px 12px; font-size: 13px; }
+  .speed { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-left: auto; }
+  .speed select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); }
 
-  .score-num { font-size: 52px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1; }
-  .score-num small { font-size: 18px; color: var(--muted); font-weight: 600; }
+  /* ---------- The pipeline ---------- */
+  .pipeline { padding: 20px 24px 24px; }
+  .steps, .flow {
+    display: grid; column-gap: 64px;
+    grid-template-columns: 1.3fr 1fr 1.05fr 1.15fr;
+  }
+  .steps { margin-bottom: 4px; padding-left: 20px; }
+  .step { font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .step .n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; margin-right: 8px; }
+  .step small { display: block; font-weight: 500; letter-spacing: 0; text-transform: none; font-size: 13px; margin-top: 4px; }
+  .flow { position: relative; row-gap: 18px; padding: 34px 0 0 20px; }
+  #wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 0; }
+  .node { position: relative; z-index: 1; border-radius: 12px; padding: 14px 16px; border: 2px solid transparent; }
+  .node .k { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+  .node .name { font-size: 16px; font-weight: 650; margin-top: 2px; }
+  .node .src { font-size: 12px; color: var(--muted); }
+  .node .val { font-size: 30px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.15; margin-top: 4px; }
+  .node .val small { font-size: 14px; color: var(--muted); font-weight: 600; margin-left: 6px; }
+  .node .formula { font-size: 13px; color: var(--ink); background: rgba(255,255,255,.7); border-radius: 8px; padding: 6px 8px; margin-top: 8px; line-height: 1.45; }
+
+  .measured { background: var(--measured-bg); }
+  .measured .k { color: var(--air); }
+  .ctrl { display: none; margin-top: 8px; }
+  body.sim-mode .ctrl { display: block; }
+  .ctrl .top { display: flex; justify-content: space-between; font-size: 13px; color: var(--sim); font-weight: 600; margin-bottom: 2px; }
+  input[type=range] { width: 100%; accent-color: var(--sim); }
+
+  #nAir { grid-column: 1; grid-row: 1; border-color: color-mix(in srgb, var(--air) 35%, transparent); }
+  #nRh { grid-column: 1; grid-row: 2; border-color: color-mix(in srgb, var(--humid) 45%, transparent); }
+  #nRh .k { color: var(--humid); }
+  #nGlobe { grid-column: 1; grid-row: 3; border-color: color-mix(in srgb, var(--globe) 40%, transparent); }
+  #nGlobe .k { color: var(--globe); }
+
+  .calc { background: var(--calc-bg); border-color: color-mix(in srgb, var(--wb) 35%, transparent); }
+  .calc .k { color: var(--wb); }
+  #nWb { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+
+  #nWbgt { grid-column: 3; grid-row: 1 / span 3; background: var(--wbgt); color: #fff; display: flex; flex-direction: column; justify-content: center; }
+  #nWbgt .k { color: #f0a074; }
+  #nWbgt .src, #nWbgt .val small { color: #b7bfcf; }
+  #nWbgt .val { font-size: 42px; }
+  #nWbgt .formula { background: rgba(255,255,255,.1); color: #e6e9f0; }
+  .only { margin-top: 12px; font-size: 13px; font-weight: 600; color: #ffd2b8; }
+
+  #nExp { grid-column: 4; grid-row: 1 / span 3; background: #fff; border-color: var(--line); display: flex; flex-direction: column; justify-content: center; }
+  #nExp .k { color: var(--danger); }
+  .score-num { font-size: 52px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1; margin-top: 8px; }
+  .score-num small { font-size: 16px; color: var(--muted); font-weight: 600; }
   .bar { height: 14px; background: #eceff4; border-radius: 7px; overflow: hidden; margin: 12px 0 8px; }
   .bar > div { height: 100%; width: 0%; background: var(--ok); transition: width .6s, background .6s; }
   .score-level { font-size: 14px; font-weight: 600; }
@@ -74,49 +122,53 @@
   body.sim-mode .sim-time { display: block; }
   .note { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.45; }
 
-  .warning-card { text-align: center; }
+  /* Bottom row inside the pipeline */
+  #nCool { grid-column: 1 / span 2; grid-row: 4; background: #fff; border-color: var(--line); margin-top: 22px; }
+  #nCool .k { color: var(--cool); }
+  .cool-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+  .mode-pill { display: inline-block; font-size: 20px; font-weight: 700; padding: 8px 16px; border-radius: 12px; transition: background .4s, color .4s; }
+  .mode-pill.evap { background: #e2f3f4; color: var(--cool); }
+  .mode-pill.fan  { background: #fff1d6; color: #9a6a00; }
+  .mode-why { font-size: 14px; color: var(--ink); line-height: 1.45; flex: 1; min-width: 220px; }
+  .rh-track { position: relative; height: 14px; border-radius: 7px; margin-top: 14px; background: linear-gradient(90deg, #cfeef0 0%, #cfeef0 60%, #ffe3a8 60%, #ffe3a8 100%); }
+  .rh-marker { position: absolute; top: -5px; width: 4px; height: 24px; border-radius: 2px; background: var(--ink); transform: translateX(-2px); transition: left .6s; }
+  .rh-scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .rh-scale b { color: var(--ink); }
+  .cool-out { margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .cool-out b { color: var(--ink); font-size: 17px; }
+
+  #nWarn { grid-column: 3 / span 2; grid-row: 4; background: #fff; border-color: var(--line); margin-top: 22px; text-align: center; }
+  #nWarn .k { color: var(--danger); text-align: left; }
   .warn-state {
-    font-size: 22px; font-weight: 700; padding: 18px; border-radius: 12px; margin-bottom: 6px;
+    font-size: 22px; font-weight: 700; padding: 14px; border-radius: 12px; margin: 8px 0 6px;
     background: #eaf6ef; color: var(--ok); transition: background .3s, color .3s;
   }
   .warn-state.active { background: #fde8e8; color: var(--danger); animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 50% { background: #f9cfcf; } }
-  .warn-reason { font-size: 13px; color: var(--muted); min-height: 18px; margin-bottom: 12px; }
-  #warnBtn { width: 100%; padding: 16px; font-size: 17px; background: var(--danger); }
+  .warn-reason { font-size: 13px; color: var(--muted); min-height: 18px; margin-bottom: 10px; }
+  .rule { font-size: 12px; color: var(--muted); margin-bottom: 10px; line-height: 1.45; }
+  #warnBtn { width: 100%; padding: 14px; font-size: 16px; background: var(--danger); }
   #warnBtn.clear { background: var(--ok); }
-  .fan { margin-top: 12px; font-size: 14px; color: var(--muted); }
+  .fan { margin-top: 10px; font-size: 14px; color: var(--muted); }
   .fan b { color: var(--ink); }
 
-  /* Simulator */
-  .sim-card { display: none; border-color: #d9cff3; }
-  body.sim-mode .sim-card { display: block; }
-  .sim-card h2 { color: var(--sim); }
-  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-  .presets button { background: #f1edfb; color: var(--sim); padding: 8px 12px; font-size: 13px; }
-  .slider-row { margin-bottom: 16px; }
-  .slider-row .top { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
-  .slider-row .top b { font-variant-numeric: tabular-nums; }
-  input[type=range] { width: 100%; accent-color: var(--sim); }
-  .speed { display: flex; align-items: center; gap: 10px; font-size: 14px; }
-  .speed select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); }
-  .rule { font-size: 13px; background: #f7f5fd; border-radius: 10px; padding: 10px 12px; margin-top: 14px; line-height: 1.5; }
-
-  /* Cooling mode */
-  .mode-pill { display: inline-block; font-size: 22px; font-weight: 700; padding: 10px 18px; border-radius: 12px; transition: background .4s, color .4s; }
-  .mode-pill.evap { background: #e2f3f4; color: var(--cool, #218c9e); }
-  .mode-pill.fan  { background: #fff1d6; color: #9a6a00; }
-  .mode-why { font-size: 14px; color: var(--ink); margin: 12px 0 14px; line-height: 1.45; min-height: 40px; }
-  .rh-track { position: relative; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #cfeef0 0%, #cfeef0 60%, #ffe3a8 60%, #ffe3a8 100%); }
-  .rh-marker { position: absolute; top: -5px; width: 4px; height: 24px; border-radius: 2px; background: var(--ink); transform: translateX(-2px); transition: left .6s; }
-  .rh-scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
-  .rh-scale b { color: var(--ink); }
-  .cool-out { margin-top: 14px; font-size: 14px; color: var(--muted); }
-  .cool-out b { color: var(--ink); font-size: 18px; }
+  /* Chart */
+  canvas { width: 100%; height: 300px; display: block; }
+  .legend { display: flex; gap: 18px; font-size: 13px; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+  .legend span.dashed::before { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 7px); }
+  .legend span.thick::before { height: 5px; }
+  .legend em { font-style: normal; font-size: 11px; color: #9aa1b0; margin-left: 4px; }
 
   .log { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); max-height: 110px; overflow-y: auto; white-space: pre-wrap; }
-
   .banner { margin: 16px 28px 0; padding: 12px 16px; border-radius: 10px; background: #fff4d6; color: #7a5a00; font-size: 14px; display: none; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+  @media (max-width: 1100px) {
+    .steps { display: none; }
+    .flow { grid-template-columns: 1fr; padding: 0; }
+    .flow > .node { grid-column: 1 !important; grid-row: auto !important; margin-top: 0 !important; }
+    #wires { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -142,120 +194,149 @@
 </div>
 
 <main>
-  <section class="charts">
-    <div class="card sim-card">
-      <h2>Simulate conditions</h2>
-      <div class="presets">
-        <button data-preset="indoor">Indoor room</button>
-        <button data-preset="shade">Shady park</button>
-        <button data-preset="humid">Humid summer day</button>
-        <button data-preset="phoenix">Phoenix afternoon</button>
-        <button data-preset="burning">Burning Man noon</button>
-      </div>
-      <div class="slider-row">
-        <div class="top"><span>Air temperature</span><b id="airOut"></b></div>
-        <input type="range" id="airSlider" min="50" max="115" step="1">
-      </div>
-      <div class="slider-row">
-        <div class="top"><span>Humidity</span><b id="rhOut"></b></div>
-        <input type="range" id="rhSlider" min="5" max="99" step="1">
-      </div>
-      <div class="slider-row">
-        <div class="top"><span>Sun</span><b id="sunOut"></b></div>
-        <input type="range" id="sunSlider" min="0" max="100" step="5">
-      </div>
-      <div class="speed">
-        Time speed:
-        <select id="speedSelect">
-          <option value="1">Real time</option>
-          <option value="10">10× (1 min = 10 min)</option>
-          <option value="60" selected>60× (1 min = 1 hour)</option>
-        </select>
-        <button class="secondary" id="simResetBtn">Restart simulation</button>
-      </div>
-      <div class="rule">
-        <b>What triggers the warning:</b> WBGT reaches <b>79 °F (26 °C)</b>, or heat exposure reaches <b>100%</b>.
-        It clears when WBGT drops to 77 °F (25 °C) and exposure is back under 100%.
-      </div>
+  <div class="card sim-bar">
+    <h2>Simulate conditions</h2>
+    <div class="presets">
+      <button data-preset="indoor">Indoor room</button>
+      <button data-preset="shade">Shady park</button>
+      <button data-preset="humid">Humid summer day</button>
+      <button data-preset="phoenix">Phoenix afternoon</button>
+      <button data-preset="burning">Burning Man noon</button>
+    </div>
+    <div class="speed">
+      Time speed:
+      <select id="speedSelect">
+        <option value="1">Real time</option>
+        <option value="10">10× (1 min = 10 min)</option>
+        <option value="60" selected>60× (1 min = 1 hour)</option>
+      </select>
+      <button class="secondary" id="simResetBtn">Restart</button>
+    </div>
+  </div>
+
+  <div class="card pipeline">
+    <div class="steps">
+      <div class="step"><span class="n">1</span>Measured<small id="stepMeasuredSub">Read by the two sensors</small></div>
+      <div class="step"><span class="n">2</span>Calculated<small>Worked out from the measurements</small></div>
+      <div class="step"><span class="n">3</span>Final heat number<small>Combines everything into one value</small></div>
+      <div class="step"><span class="n">4</span>Heat exposure<small>WBGT tracked over time</small></div>
     </div>
 
-    <div class="card">
-      <h2>Temperature (°F) – last 5 minutes <span class="badge">SIMULATED</span></h2>
-      <canvas id="tempChart"></canvas>
-      <div class="legend">
-        <span style="--c: var(--air)">Air sensor</span>
-        <span style="--c: var(--globe)">Globe sensor (sun)</span>
-        <span style="--c: var(--wb)">Wet bulb (calculated)</span>
-      </div>
-    </div>
-    <div class="card">
-      <h2>Humidity (%) – last 5 minutes <span class="badge">SIMULATED</span></h2>
-      <canvas id="humidChart"></canvas>
-      <div class="legend"><span style="--c: var(--humid)">Air sensor humidity</span></div>
-    </div>
-    <div class="card">
-      <h2>Arduino messages</h2>
-      <div class="log" id="log"></div>
-    </div>
-  </section>
+    <div class="flow" id="flow">
+      <svg id="wires"></svg>
 
-  <section class="side">
-    <div class="card">
-      <h2>Current readings <span class="badge">SIMULATED</span></h2>
-      <div class="readouts">
-        <div class="readout">
-          <div class="label">Wet bulb</div>
-          <div class="value" id="wbF">--</div>
-          <div class="sub" id="wbC">-- °C</div>
-        </div>
-        <div class="readout">
-          <div class="label">Globe temp</div>
-          <div class="value" id="globeF">--</div>
-          <div class="sub" id="globeC">-- °C</div>
-        </div>
-        <div class="readout">
-          <div class="label">Air temp</div>
-          <div class="value" id="airF">--</div>
-          <div class="sub" id="rh">-- % humidity</div>
-        </div>
-        <div class="readout">
-          <div class="label">WBGT (heat stress)</div>
-          <div class="value" id="wbgtF">--</div>
-          <div class="sub" id="wbgtC">-- °C</div>
+      <!-- 1. MEASURED -->
+      <div class="node measured" id="nAir">
+        <div class="k">Measured</div>
+        <div class="name">Air temperature</div>
+        <div class="src">Air sensor (DHT22)</div>
+        <div class="val"><span id="airF">--</span><small id="airC">-- °C</small></div>
+        <div class="ctrl">
+          <div class="top"><span>Set air temperature</span><span id="airOut"></span></div>
+          <input type="range" id="airSlider" min="50" max="115" step="1">
         </div>
       </div>
-    </div>
 
-    <div class="card">
-      <h2>Heat exposure <span class="badge">SIMULATED</span></h2>
-      <div class="score-num"><span id="score">0</span><small>% of safe limit</small></div>
-      <div class="bar"><div id="scoreBar"></div></div>
-      <div class="score-level" id="scoreLevel">No heat stress</div>
-      <div class="sim-time" id="simTime">Simulated time: 0 min</div>
-      <div style="margin-top:12px"><button class="secondary" id="resetBtn">Reset exposure</button></div>
-      <div class="note">
-        Builds up over time while WBGT is above 25 °C (77 °F), faster the hotter it gets,
-        and slowly recovers when it's cooler. Prototype estimate, not a medical standard.
+      <div class="node measured" id="nRh">
+        <div class="k">Measured</div>
+        <div class="name">Humidity</div>
+        <div class="src">Air sensor (DHT22)</div>
+        <div class="val"><span id="rhVal">--</span><small>% relative humidity</small></div>
+        <div class="ctrl">
+          <div class="top"><span>Set humidity</span><span id="rhOut"></span></div>
+          <input type="range" id="rhSlider" min="5" max="99" step="1">
+        </div>
+      </div>
+
+      <div class="node measured" id="nGlobe">
+        <div class="k">Measured</div>
+        <div class="name">Globe temperature</div>
+        <div class="src">Sensor inside a black ball: picks up heat from the sun</div>
+        <div class="val"><span id="globeF">--</span><small id="globeC">-- °C</small></div>
+        <div class="ctrl">
+          <div class="top"><span>Set sun</span><span id="sunOut"></span></div>
+          <input type="range" id="sunSlider" min="0" max="100" step="5">
+        </div>
+      </div>
+
+      <!-- 2. CALCULATED -->
+      <div class="node calc" id="nWb">
+        <div class="k">Calculated</div>
+        <div class="name">Wet-bulb temperature</div>
+        <div class="src">How cool the air could get by evaporating sweat or water</div>
+        <div class="val"><span id="wbF">--</span><small id="wbC">-- °C</small></div>
+        <div class="formula">From <b style="color:var(--air)">air temperature</b> + <b style="color:var(--humid)">humidity</b></div>
+      </div>
+
+      <!-- 3. WBGT -->
+      <div class="node" id="nWbgt">
+        <div class="k">Calculated · final value</div>
+        <div class="name">WBGT</div>
+        <div class="src">Wet Bulb Globe Temperature: one heat-stress number</div>
+        <div class="val"><span id="wbgtF">--</span><small id="wbgtC">-- °C</small></div>
+        <div class="formula">
+          70% wet bulb<br>
+          + 20% globe temp<br>
+          + 10% air temp
+        </div>
+        <div class="only">Only this number feeds the heat exposure meter →</div>
+      </div>
+
+      <!-- 4. EXPOSURE -->
+      <div class="node" id="nExp">
+        <div class="k">Heat exposure <span class="badge">SIMULATED</span></div>
+        <div class="src">How much of a safe heat dose has been used up</div>
+        <div class="score-num"><span id="score">0</span><small> % of safe limit</small></div>
+        <div class="bar"><div id="scoreBar"></div></div>
+        <div class="score-level" id="scoreLevel">No heat stress</div>
+        <div class="sim-time" id="simTime">Simulated time: 0 min</div>
+        <div style="margin-top:12px"><button class="secondary" id="resetBtn">Reset exposure</button></div>
+        <div class="note">
+          Uses <b>WBGT only</b>. Fills up while WBGT is above 77 °F (25 °C), faster the hotter it gets,
+          and slowly drains when it's cooler. Prototype estimate, not a medical standard.
+        </div>
+      </div>
+
+      <!-- Cooling mode: from humidity only -->
+      <div class="node" id="nCool">
+        <div class="k">Cooling mode · decided by humidity only</div>
+        <div class="cool-row">
+          <div class="mode-pill evap" id="modePill">Swamp cooler</div>
+          <div class="mode-why" id="modeWhy">Waiting for a humidity reading…</div>
+        </div>
+        <div class="rh-track"><div class="rh-marker" id="rhMarker" style="left:0%"></div></div>
+        <div class="rh-scale"><span>0% humidity</span><b id="rhLimitLabel">Fan only above 60%</b><span>100%</span></div>
+        <div class="cool-out" id="coolOut"></div>
+      </div>
+
+      <!-- Warning -->
+      <div class="node" id="nWarn">
+        <div class="k">Heat warning · from WBGT or exposure</div>
+        <div class="warn-state" id="warnState">No warning</div>
+        <div class="warn-reason" id="warnReason"></div>
+        <div class="rule" id="ruleText"></div>
+        <button id="warnBtn">Trigger heat warning</button>
+        <div class="fan">Cooling fan: <b id="fanState">--</b></div>
       </div>
     </div>
+  </div>
 
-    <div class="card warning-card">
-      <h2>Heat warning</h2>
-      <div class="warn-state" id="warnState">No warning</div>
-      <div class="warn-reason" id="warnReason"></div>
-      <button id="warnBtn">Trigger heat warning</button>
-      <div class="fan">Cooling fan: <b id="fanState">--</b></div>
+  <div class="card">
+    <h2>All readings – last 5 minutes <span class="badge">SIMULATED</span></h2>
+    <canvas id="chart"></canvas>
+    <div class="legend">
+      <span style="--c: var(--air)">Air temp <em>measured · °F</em></span>
+      <span style="--c: var(--globe)">Globe temp <em>measured · °F</em></span>
+      <span class="dashed" style="--c: var(--humid)">Humidity <em>measured · % (right scale)</em></span>
+      <span style="--c: var(--wb)">Wet bulb <em>calculated · °F</em></span>
+      <span class="thick" style="--c: var(--wbgt)">WBGT <em>final value · °F</em></span>
     </div>
+  </div>
 
-    <div class="card">
-      <h2>Cooling mode <span class="badge">SIMULATED</span></h2>
-      <div class="mode-pill evap" id="modePill">Swamp cooler</div>
-      <div class="mode-why" id="modeWhy">Waiting for a humidity reading…</div>
-      <div class="rh-track"><div class="rh-marker" id="rhMarker" style="left:0%"></div></div>
-      <div class="rh-scale"><span>0% humidity</span><b id="rhLimitLabel">Fan only above 60%</b><span>100%</span></div>
-      <div class="cool-out" id="coolOut"></div>
-    </div>
-  </section>
+  <div class="card">
+    <h2>Arduino messages</h2>
+    <div class="log" id="log"></div>
+  </div>
 </main>
 
 <script>
@@ -293,11 +374,13 @@ let exposure = 0;
 let lastDataTime = null;
 let simTimer = null, simMinutes = 0, simAutoAlert = false;
 const sim = { ...PRESETS.indoor, speed: 60 };
-const history = [];           // { t, air, globe, wb, rh }
+const history = [];           // { t, air, globe, wb, wbgt, rh }
 
 const $ = id => document.getElementById(id);
 const toF = c => c * 9 / 5 + 32;
 const toC = f => (f - 32) * 5 / 9;
+
+$("ruleText").innerHTML = `Simulate mode turns it on when WBGT reaches <b>${toF(ALERT_ON_WBGT).toFixed(0)} °F</b> or exposure hits <b>100%</b>.`;
 
 // ---------------- Heat math (same as the Arduino) ----------------
 function wetBulbC(t, rh) {   // Stull (2011)
@@ -393,16 +476,17 @@ function handleLine(line) {
 // speed = how many minutes of exposure each real minute counts as
 function onData(d, speed) {
   const now = Date.now();
-  history.push({ t: now, air: d.air, globe: d.globe, wb: d.wb, rh: d.rh });
+  history.push({ t: now, air: d.air, globe: d.globe, wb: d.wb, wbgt: d.wbgt, rh: d.rh });
   while (history.length && history[0].t < now - WINDOW_MS) history.shift();
 
-  $("wbF").textContent = toF(d.wb).toFixed(1) + "°";
-  $("wbC").textContent = d.wb.toFixed(1) + " °C";
-  $("globeF").textContent = toF(d.globe).toFixed(1) + "°";
+  $("airF").textContent = toF(d.air).toFixed(1) + "°F";
+  $("airC").textContent = d.air.toFixed(1) + " °C";
+  $("rhVal").textContent = d.rh.toFixed(0) + "%";
+  $("globeF").textContent = toF(d.globe).toFixed(1) + "°F";
   $("globeC").textContent = d.globe.toFixed(1) + " °C";
-  $("airF").textContent = toF(d.air).toFixed(1) + "°";
-  $("rh").textContent = d.rh.toFixed(0) + " % humidity";
-  $("wbgtF").textContent = toF(d.wbgt).toFixed(1) + "°";
+  $("wbF").textContent = toF(d.wb).toFixed(1) + "°F";
+  $("wbC").textContent = d.wb.toFixed(1) + " °C";
+  $("wbgtF").textContent = toF(d.wbgt).toFixed(1) + "°F";
   $("wbgtC").textContent = d.wbgt.toFixed(1) + " °C";
 
   if (lastDataTime !== null) {
@@ -415,7 +499,8 @@ function onData(d, speed) {
   lastDataTime = now;
   updateExposure(d.wbgt);
   updateCoolingMode(d);
-  drawCharts();
+  drawChart();
+  drawWires();
 }
 
 // ---------------- Cooling mode (swamp cooler vs fan only) ----------------
@@ -443,11 +528,11 @@ function updateCoolingMode(d) {
 
   if (coolingMode === "evap") {
     pill.textContent = "Swamp cooler";
-    $("modeWhy").textContent = `Air is dry enough (${d.rh.toFixed(0)}% humidity) for water to evaporate and cool the air.`;
+    $("modeWhy").textContent = `Humidity is ${d.rh.toFixed(0)}%: dry enough for water to evaporate and cool the air.`;
     $("coolOut").innerHTML = `Air out of cooler: <b>${outF.toFixed(0)} °F</b> &nbsp;(${dropF.toFixed(0)} °F cooler than outside)`;
   } else {
     pill.textContent = "Fan only";
-    $("modeWhy").textContent = `Too humid (${d.rh.toFixed(0)}%). Water can't evaporate fast enough, so the swamp cooler would only add moisture. Switched to moving air only.`;
+    $("modeWhy").textContent = `Humidity is ${d.rh.toFixed(0)}%: too humid for water to evaporate, so the swamp cooler would only add moisture. Moving air only.`;
     $("coolOut").innerHTML = `Swamp cooling would only lower the air by <b>${dropF.toFixed(0)} °F</b> here`;
   }
 }
@@ -467,7 +552,7 @@ function updateExposure(wbgt) {
 
 $("resetBtn").addEventListener("click", () => {
   exposure = 0;
-  updateExposure(history.length ? -99 : -99);
+  updateExposure(-99);
 });
 
 // ---------------- Warning ----------------
@@ -501,6 +586,7 @@ function setMode(m) {
   $("liveModeBtn").classList.toggle("active", m === "live");
   $("simModeBtn").classList.toggle("active", m === "sim");
   $("simModeBtn").classList.toggle("sim", m === "sim");
+  $("stepMeasuredSub").textContent = m === "sim" ? "Set by the sliders (pretend sensors)" : "Read by the two sensors";
 
   // Fresh start so live and simulated data don't mix
   history.length = 0; exposure = 0; lastDataTime = null; simMinutes = 0;
@@ -510,7 +596,8 @@ function setMode(m) {
   clearInterval(simTimer);
   if (m === "sim") { simTimer = setInterval(simTick, 1000); simTick(); }
   updateExposure(-99);
-  drawCharts();
+  drawChart();
+  drawWires();
 }
 
 function simTick() {
@@ -539,9 +626,9 @@ function showSliders() {
   $("airSlider").value = sim.airF;
   $("rhSlider").value = sim.rh;
   $("sunSlider").value = sim.sun;
-  $("airOut").textContent = sim.airF + " °F (" + toC(sim.airF).toFixed(0) + " °C)";
+  $("airOut").textContent = sim.airF + " °F";
   $("rhOut").textContent = sim.rh + " %";
-  $("sunOut").textContent = sim.sun === 0 ? "Shade" : sim.sun === 100 ? "Full sun" : sim.sun + " %";
+  $("sunOut").textContent = sim.sun === 0 ? "Shade" : sim.sun === 100 ? "Full sun" : sim.sun + " % sun";
 }
 
 $("airSlider").addEventListener("input", e => { sim.airF = +e.target.value; showSliders(); });
@@ -568,8 +655,52 @@ function log(msg) {
   el.scrollTop = el.scrollHeight;
 }
 
-// ---------------- Charts (plain canvas, no internet needed) ----------------
-function drawChart(canvas, series, unitFn) {
+// ---------------- Arrows between the boxes ----------------
+// Draws the "this feeds into that" lines. Recalculated whenever the layout changes.
+function drawWires() {
+  const svg = $("wires"), flow = $("flow");
+  if (getComputedStyle(svg).display === "none") return;
+  const fr = flow.getBoundingClientRect();
+  const box = id => {
+    const r = $(id).getBoundingClientRect();
+    return { l: r.left - fr.left, r: r.right - fr.left, t: r.top - fr.top, b: r.bottom - fr.top,
+             cx: (r.left + r.right) / 2 - fr.left, cy: (r.top + r.bottom) / 2 - fr.top, h: r.height };
+  };
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const air = box("nAir"), rh = box("nRh"), gl = box("nGlobe"), wb = box("nWb"),
+        wbgt = box("nWbgt"), exp = box("nExp"), cool = box("nCool");
+  const gap1 = (air.r + wb.l) / 2, gap2 = (wb.r + wbgt.l) / 2;
+
+  const paths = [
+    // air temp + humidity -> wet bulb
+    { d: `M${air.r},${air.cy} H${gap1} V${wb.t + wb.h * 0.35} H${wb.l - 2}`, c: css("--air") },
+    { d: `M${rh.r},${rh.cy} H${gap1} V${wb.t + wb.h * 0.65} H${wb.l - 2}`, c: css("--humid") },
+    // air temp -> WBGT (over the top)
+    { d: `M${air.cx},${air.t} V${air.t - 18} H${wbgt.cx} V${wbgt.t - 2}`, c: css("--air") },
+    // wet bulb -> WBGT
+    { d: `M${wb.r},${wb.cy} H${wbgt.l - 2}`, c: css("--wb") },
+    // globe -> WBGT
+    { d: `M${gl.r},${gl.cy} H${wbgt.l - 2}`, c: css("--globe") },
+    // WBGT -> exposure (the only input)
+    { d: `M${wbgt.r},${wbgt.cy} H${exp.l - 2}`, c: css("--wbgt"), w: 4 },
+    // humidity -> cooling mode (down the left side)
+    { d: `M${rh.l},${rh.cy} H${rh.l - 12} V${cool.t + 30} H${cool.l - 2}`, c: css("--humid") },
+  ];
+
+  let s = `<defs>`;
+  paths.forEach((p, i) => {
+    s += `<marker id="ah${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${p.c}"/></marker>`;
+  });
+  s += `</defs>`;
+  paths.forEach((p, i) => {
+    s += `<path d="${p.d}" fill="none" stroke="${p.c}" stroke-width="${p.w || 2.5}" stroke-linejoin="round" opacity=".85" marker-end="url(#ah${i})"/>`;
+  });
+  svg.innerHTML = s;
+}
+
+// ---------------- Chart (one graph, plain canvas) ----------------
+function drawChart() {
+  const canvas = $("chart");
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth, h = canvas.clientHeight;
   canvas.width = w * dpr; canvas.height = h * dpr;
@@ -577,57 +708,63 @@ function drawChart(canvas, series, unitFn) {
   ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, w, h);
 
-  const padL = 44, padR = 12, padT = 10, padB = 24;
+  const padL = 48, padR = 48, padT = 12, padB = 26;
   const now = Date.now(), t0 = now - WINDOW_MS;
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
-  const vals = [];
-  series.forEach(s => history.forEach(p => vals.push(unitFn(p[s.key]))));
-  if (!vals.length) {
+  if (!history.length) {
     ctx.fillStyle = "#9aa1b0"; ctx.font = "14px system-ui";
     ctx.fillText(mode === "sim" ? "Starting simulation…" : "Waiting for data… click “Connect Arduino”", padL, h / 2);
     return;
   }
-  let lo = Math.min(...vals), hi = Math.max(...vals);
-  const span = Math.max(hi - lo, 4);
-  lo = Math.floor(lo - span * 0.15); hi = Math.ceil(hi + span * 0.15);
+
+  // Left scale: all temperatures in °F. Right scale: humidity 0–100 %.
+  const temps = [];
+  history.forEach(p => temps.push(toF(p.air), toF(p.globe), toF(p.wb), toF(p.wbgt)));
+  let lo = Math.min(...temps), hi = Math.max(...temps);
+  const span = Math.max(hi - lo, 6);
+  lo = Math.floor(lo - span * 0.12); hi = Math.ceil(hi + span * 0.12);
 
   const x = t => padL + (t - t0) / WINDOW_MS * (w - padL - padR);
-  const y = v => padT + (1 - (v - lo) / (hi - lo)) * (h - padT - padB);
+  const yT = v => padT + (1 - (v - lo) / (hi - lo)) * (h - padT - padB);
+  const yH = v => padT + (1 - v / 100) * (h - padT - padB);
 
-  ctx.strokeStyle = "#eceff4"; ctx.fillStyle = "#8a92a3"; ctx.font = "11px system-ui"; ctx.lineWidth = 1;
+  ctx.strokeStyle = "#eceff4"; ctx.font = "11px system-ui"; ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i++) {
-    const v = lo + (hi - lo) * i / 4;
-    ctx.beginPath(); ctx.moveTo(padL, y(v)); ctx.lineTo(w - padR, y(v)); ctx.stroke();
-    ctx.fillText(v.toFixed(0), 8, y(v) + 4);
+    const yy = padT + i / 4 * (h - padT - padB);
+    ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
+    ctx.fillStyle = "#8a92a3";
+    ctx.fillText((hi - (hi - lo) * i / 4).toFixed(0) + "°F", 6, yy + 4);
+    ctx.fillStyle = css("--humid");
+    ctx.fillText((100 - 25 * i) + "%", w - padR + 8, yy + 4);
   }
+  ctx.fillStyle = "#8a92a3";
   ["-5 min", "-4", "-3", "-2", "-1", "now"].forEach((lbl, i) => {
     ctx.fillText(lbl, padL + i / 5 * (w - padL - padR) - (i === 5 ? 20 : 0), h - 6);
   });
 
-  series.forEach(s => {
-    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue(s.color);
-    ctx.lineWidth = 2.5; ctx.lineJoin = "round";
+  const line = (key, color, yFn, conv, width, dash) => {
+    ctx.strokeStyle = css(color); ctx.lineWidth = width; ctx.lineJoin = "round";
+    ctx.setLineDash(dash || []);
     ctx.beginPath();
     history.forEach((p, i) => {
-      const px = x(p.t), py = y(unitFn(p[s.key]));
+      const px = x(p.t), py = yFn(conv(p[key]));
       i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
     });
     ctx.stroke();
-  });
+    ctx.setLineDash([]);
+  };
+  line("rh", "--humid", yH, v => v, 2, [6, 4]);
+  line("air", "--air", yT, toF, 2.5);
+  line("globe", "--globe", yT, toF, 2.5);
+  line("wb", "--wb", yT, toF, 2.5);
+  line("wbgt", "--wbgt", yT, toF, 4);
 }
 
-function drawCharts() {
-  drawChart($("tempChart"), [
-    { key: "air", color: "--air" },
-    { key: "globe", color: "--globe" },
-    { key: "wb", color: "--wb" },
-  ], toF);
-  drawChart($("humidChart"), [{ key: "rh", color: "--humid" }], v => v);
-}
-
-window.addEventListener("resize", drawCharts);
+window.addEventListener("resize", () => { drawChart(); drawWires(); });
 showSliders();
-drawCharts();
+drawChart();
+drawWires();
 </script>
 </body>
 </html>

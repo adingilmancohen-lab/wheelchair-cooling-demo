@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Heat Exposure Monitor – Demo</title>
+<title>Under the Hood – Wheelchair Heat Monitor</title>
 <style>
   :root {
     --bg: #f4f5f7;
@@ -93,6 +93,10 @@
   body.sim-mode .ctrl { display: block; }
   .ctrl .top { display: flex; justify-content: space-between; font-size: 13px; color: var(--sim); font-weight: 600; margin-bottom: 2px; }
   input[type=range] { width: 100%; accent-color: var(--sim); }
+  .ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .title-block h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  .title-block p { margin: 4px 0 0; font-size: 13px; color: var(--muted); max-width: 640px; line-height: 1.4; }
+  .behind { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; background: #fff1d6; color: #8a5d00; padding: 3px 8px; border-radius: 6px; margin-right: 8px; vertical-align: 2px; }
 
   #nAir { grid-column: 1; grid-row: 1; border-color: color-mix(in srgb, var(--air) 35%, transparent); }
   #nRh { grid-column: 1; grid-row: 2; border-color: color-mix(in srgb, var(--humid) 45%, transparent); }
@@ -178,7 +182,10 @@
 <body>
 
 <header>
-  <h1>Heat Exposure Monitor</h1>
+  <div class="title-block">
+    <h1><span class="behind">Behind the scenes</span>Under the Hood: How the Heat Monitor Works</h1>
+    <p>A demo screen for explaining the system. The wheelchair user never sees this. On the chair, they only get a light, a buzz, and one button.</p>
+  </div>
   <div class="header-right">
     <div class="mode-toggle">
       <button id="liveModeBtn" class="active">Live sensors</button>
@@ -236,7 +243,7 @@
         <div class="src">Air sensor (DHT22)</div>
         <div class="val"><span id="airF">--</span><small id="airC">-- °C</small></div>
         <div class="ctrl">
-          <div class="top"><span>Set air temperature</span><span id="airOut"></span></div>
+          <div class="top"><span>Air temperature</span><span id="airOut"></span></div>
           <input type="range" id="airSlider" min="50" max="115" step="1">
         </div>
       </div>
@@ -247,7 +254,7 @@
         <div class="src">Air sensor (DHT22)</div>
         <div class="val"><span id="rhVal">--</span><small>% relative humidity</small></div>
         <div class="ctrl">
-          <div class="top"><span>Set humidity</span><span id="rhOut"></span></div>
+          <div class="top"><span>Humidity</span><span id="rhOut"></span></div>
           <input type="range" id="rhSlider" min="5" max="99" step="1">
         </div>
       </div>
@@ -258,8 +265,9 @@
         <div class="src">Sensor inside a black ball: picks up heat from the sun</div>
         <div class="val"><span id="globeF">--</span><small id="globeC">-- °C</small></div>
         <div class="ctrl">
-          <div class="top"><span>Set sun</span><span id="sunOut"></span></div>
+          <div class="top"><span>Amount of sunlight</span><span id="sunOut"></span></div>
           <input type="range" id="sunSlider" min="0" max="100" step="5">
+          <div class="ends"><span>Full shade</span><span>Full sun</span></div>
         </div>
       </div>
 
@@ -668,7 +676,7 @@ function showSliders() {
   $("sunSlider").value = sim.sun;
   $("airOut").textContent = sim.airF + " °F";
   $("rhOut").textContent = sim.rh + " %";
-  $("sunOut").textContent = sim.sun === 0 ? "Shade" : sim.sun === 100 ? "Full sun" : sim.sun + " % sun";
+  $("sunOut").textContent = sim.sun === 0 ? "Full shade" : sim.sun === 100 ? "Full sun" : sim.sun + "% sun";
 }
 
 $("airSlider").addEventListener("input", e => { sim.airF = +e.target.value; showSliders(); });

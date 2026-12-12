@@ -118,8 +118,12 @@
   .bar { height: 14px; background: #eceff4; border-radius: 7px; overflow: hidden; margin: 12px 0 8px; }
   .bar > div { height: 100%; width: 0%; background: var(--ok); transition: width .6s, background .6s; }
   .score-level { font-size: 14px; font-weight: 600; }
-  .sim-time { font-size: 13px; color: var(--sim); margin-top: 6px; display: none; }
-  body.sim-mode .sim-time { display: block; }
+  .sim-clock { display: none; align-items: center; gap: 12px; margin-top: 12px; }
+  body.sim-mode .sim-clock { display: flex; }
+  .clock { width: 48px; height: 48px; flex: none; }
+  .clock line[id] { transform-origin: 24px 24px; }
+  .sim-time { font-size: 15px; font-weight: 650; color: var(--sim); font-variant-numeric: tabular-nums; }
+  .speed-tag { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .note { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.45; }
 
   /* Bottom row inside the pipeline */
@@ -289,8 +293,23 @@
         <div class="score-num"><span id="score">0</span><small> % of safe limit</small></div>
         <div class="bar"><div id="scoreBar"></div></div>
         <div class="score-level" id="scoreLevel">No heat stress</div>
-        <div class="sim-time" id="simTime">Simulated time: 0 min</div>
-        <div style="margin-top:12px"><button class="secondary" id="resetBtn">Reset exposure</button></div>
+        <div class="sim-clock">
+          <svg class="clock" viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="24" r="21" fill="#f3effc" stroke="var(--sim)" stroke-width="3"/>
+            <g stroke="var(--sim)" stroke-width="2" stroke-linecap="round" opacity=".55">
+              <line x1="24" y1="6" x2="24" y2="9"/><line x1="42" y1="24" x2="39" y2="24"/>
+              <line x1="24" y1="42" x2="24" y2="39"/><line x1="6" y1="24" x2="9" y2="24"/>
+            </g>
+            <line id="hourHand" x1="24" y1="24" x2="24" y2="14" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round"/>
+            <line id="minHand" x1="24" y1="24" x2="24" y2="9" stroke="var(--sim)" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="24" cy="24" r="2.5" fill="var(--ink)"/>
+          </svg>
+          <div>
+            <div class="sim-time" id="simTime">Simulated time: 0 min</div>
+            <div class="speed-tag" id="speedTag">Clock runs 60× faster than real time</div>
+          </div>
+        </div>
+        <div style="margin-top:12px"><button class="secondary" id="resetBtn">Reset exposure &amp; clock</button></div>
         <div class="note">
           Uses <b>WBGT only</b>. Fills up while WBGT is above 77 °F (25 °C), faster the hotter it gets,
           and slowly drains when it's cooler. Prototype estimate, not a medical standard.
@@ -497,6 +516,7 @@ function onData(d, speed) {
     exposure = Math.max(0, exposure);
   }
   lastDataTime = now;
+  if (mode === "sim") lastSimTickAt = now;
   updateExposure(d.wbgt);
   updateCoolingMode(d);
   drawChart();
@@ -552,8 +572,28 @@ function updateExposure(wbgt) {
 
 $("resetBtn").addEventListener("click", () => {
   exposure = 0;
+  simMinutes = 0;
+  lastSimTickAt = null;
   updateExposure(-99);
 });
+
+// ---------------- Moving clock (simulate mode) ----------------
+// The minute hand goes around once per simulated hour, so at 60x it spins once a minute.
+let lastSimTickAt = null;
+function animateClock() {
+  if (mode === "sim") {
+    const since = lastSimTickAt ? Math.min(Date.now() - lastSimTickAt, 1100) : 0;
+    const m = simMinutes + since / 60000 * sim.speed;   // smooth between 1-second updates
+    $("minHand").style.transform = `rotate(${m * 6}deg)`;
+    $("hourHand").style.transform = `rotate(${m * 0.5}deg)`;
+  }
+  requestAnimationFrame(animateClock);
+}
+function showSpeed() {
+  $("speedTag").textContent = sim.speed === 1
+    ? "Clock runs at real time"
+    : `Clock runs ${sim.speed}× faster than real time (1 real minute = ${sim.speed === 60 ? "1 hour" : sim.speed + " minutes"})`;
+}
 
 // ---------------- Warning ----------------
 // Sends to the Arduino if connected; otherwise just updates the page
@@ -589,7 +629,7 @@ function setMode(m) {
   $("stepMeasuredSub").textContent = m === "sim" ? "Set by the sliders (pretend sensors)" : "Read by the two sensors";
 
   // Fresh start so live and simulated data don't mix
-  history.length = 0; exposure = 0; lastDataTime = null; simMinutes = 0;
+  history.length = 0; exposure = 0; lastDataTime = null; simMinutes = 0; lastSimTickAt = null;
   coolingMode = null;
   if (alertOn) requestAlert(false);
   simAutoAlert = false;
@@ -634,11 +674,11 @@ function showSliders() {
 $("airSlider").addEventListener("input", e => { sim.airF = +e.target.value; showSliders(); });
 $("rhSlider").addEventListener("input", e => { sim.rh = +e.target.value; showSliders(); });
 $("sunSlider").addEventListener("input", e => { sim.sun = +e.target.value; showSliders(); });
-$("speedSelect").addEventListener("change", e => { sim.speed = +e.target.value; });
+$("speedSelect").addEventListener("change", e => { sim.speed = +e.target.value; showSpeed(); });
 document.querySelectorAll("[data-preset]").forEach(btn =>
   btn.addEventListener("click", () => { Object.assign(sim, PRESETS[btn.dataset.preset]); showSliders(); }));
 $("simResetBtn").addEventListener("click", () => {
-  history.length = 0; exposure = 0; lastDataTime = null; simMinutes = 0;
+  history.length = 0; exposure = 0; lastDataTime = null; simMinutes = 0; lastSimTickAt = null;
   if (alertOn) requestAlert(false);
   simAutoAlert = false;
   updateExposure(-99);
@@ -763,8 +803,10 @@ function drawChart() {
 
 window.addEventListener("resize", () => { drawChart(); drawWires(); });
 showSliders();
+showSpeed();
 drawChart();
 drawWires();
+requestAnimationFrame(animateClock);
 </script>
 </body>
 </html>

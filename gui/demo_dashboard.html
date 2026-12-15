@@ -153,6 +153,21 @@
   }
   .warn-state.active { background: #fde8e8; color: var(--danger); animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 50% { background: #f9cfcf; } }
+  /* On-screen copies of the Arduino's light and haptic motor */
+  .outputs { display: flex; gap: 12px; margin: 4px 0 10px; }
+  .output { flex: 1; display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+            border: 1px solid var(--line); border-radius: 12px; font-size: 14px; color: var(--muted); text-align: left; }
+  .output b { display: block; color: var(--ink); font-size: 15px; }
+  .lamp { width: 26px; height: 26px; border-radius: 50%; background: #d9dde3; flex: none; transition: background .2s, box-shadow .2s; }
+  .lamp.on { background: var(--danger); box-shadow: 0 0 14px 4px rgba(220, 50, 50, .55); }
+  .lamp.flash { animation: lampFlash .6s steps(1) 3; }
+  @keyframes lampFlash { 0% { background: var(--danger); box-shadow: 0 0 14px 4px rgba(220,50,50,.55); }
+                         50% { background: #d9dde3; box-shadow: none; } }
+  .buzz { font-size: 24px; line-height: 1; flex: none; filter: grayscale(1); opacity: .45; }
+  .buzz.on { filter: none; opacity: 1; animation: buzzShake .6s linear 3; }
+  @keyframes buzzShake { 0%,50%,100% { transform: translateX(0); }
+                         5%,15%,25%,35%,45% { transform: translateX(-3px) rotate(-6deg); }
+                         10%,20%,30%,40% { transform: translateX(3px) rotate(6deg); } }
   .warn-reason { font-size: 13px; color: var(--muted); min-height: 18px; margin-bottom: 10px; }
   .rule { font-size: 12px; color: var(--muted); margin-bottom: 10px; line-height: 1.45; }
   #warnBtn { width: 100%; padding: 14px; font-size: 16px; background: var(--danger); }
@@ -331,8 +346,12 @@
 
       <!-- Warning -->
       <div class="node" id="nWarn">
-        <div class="k">Heat warning · from WBGT or exposure</div>
+        <div class="k">Heat warning · when exposure hits 100%</div>
         <div class="warn-state" id="warnState">No warning</div>
+        <div class="outputs">
+          <div class="output"><div class="lamp" id="lamp"></div><div><b>Light</b><span id="lampText">off</span></div></div>
+          <div class="output"><div class="buzz" id="buzz">📳</div><div><b>Haptic</b><span id="buzzText">off</span></div></div>
+        </div>
         <div class="warn-reason" id="warnReason"></div>
         <div class="rule" id="ruleText"></div>
         <button id="warnBtn">Trigger heat warning</button>
@@ -369,8 +388,8 @@ const EXPOSURE_RATES = [
   { min: 25, rate: 1,  label: "Low heat stress" },
 ];
 const RECOVERY_RATE = 2;          // points per minute removed when WBGT is below 25 °C
-const ALERT_ON_WBGT = 26;         // simulate mode: warning triggers at/above this WBGT (°C)
-const ALERT_OFF_WBGT = 25;        // simulate mode: warning can clear at/below this WBGT (°C)
+const ALERT_ON_EXPOSURE = 100;    // warning turns on when exposure reaches this % of the safe limit
+const ALERT_OFF_EXPOSURE = 90;    // ...and turns off once exposure recovers to this % (or on Reset)
 const MAX_SUN_BOOST_C = 15;       // full sun makes the globe this many °C hotter than the air
 const WINDOW_MS = 5 * 60 * 1000;  // graph shows last 5 minutes
 // Cooling mode: above this humidity the swamp cooler barely cools, so switch to fan only.
@@ -400,7 +419,7 @@ const $ = id => document.getElementById(id);
 const toF = c => c * 9 / 5 + 32;
 const toC = f => (f - 32) * 5 / 9;
 
-$("ruleText").innerHTML = `Simulate mode turns it on when WBGT reaches <b>${toF(ALERT_ON_WBGT).toFixed(0)} °F</b> or exposure hits <b>100%</b>.`;
+$("ruleText").innerHTML = `Turns on when heat exposure reaches <b>${ALERT_ON_EXPOSURE}%</b> of the safe limit: the light flashes and the haptic buzzes 3 times, then the light stays on. Turns off once exposure recovers to <b>${ALERT_OFF_EXPOSURE}%</b> or you press Reset.`;
 
 // ---------------- Heat math (same as the Arduino) ----------------
 function wetBulbC(t, rh) {   // Stull (2011)
@@ -519,6 +538,7 @@ function onData(d, speed) {
   lastDataTime = now;
   if (mode === "sim") lastSimTickAt = now;
   updateExposure(d.wbgt);
+  checkAutoAlert();
   updateCoolingMode(d);
   drawChart();
   drawWires();
@@ -576,6 +596,7 @@ $("resetBtn").addEventListener("click", () => {
   simMinutes = 0;
   lastSimTickAt = null;
   updateExposure(-99);
+  if (simAutoAlert) { simAutoAlert = false; requestAlert(false); }   // Reset also clears the warning
 });
 
 // ---------------- Moving clock (simulate mode) ----------------
@@ -609,7 +630,25 @@ $("warnBtn").addEventListener("click", () => {
 });
 
 function setAlert(on) {
+  const wasOn = alertOn;
   alertOn = on;
+  // On-screen light + haptic, matching the Arduino: 3 flashes/buzzes, then the light stays on
+  const lamp = $("lamp"), buzz = $("buzz");
+  if (on && !wasOn) {
+    lamp.classList.remove("on", "flash"); buzz.classList.remove("on");
+    void lamp.offsetWidth;                       // restart the animations
+    lamp.classList.add("flash"); buzz.classList.add("on");
+    $("lampText").textContent = "flashing"; $("buzzText").textContent = "buzzing ×3";
+    setTimeout(() => {
+      if (!alertOn) return;
+      lamp.classList.remove("flash"); lamp.classList.add("on");
+      buzz.classList.remove("on");
+      $("lampText").textContent = "on"; $("buzzText").textContent = "done (buzzed 3×)";
+    }, 1800);
+  } else if (!on) {
+    lamp.classList.remove("on", "flash"); buzz.classList.remove("on");
+    $("lampText").textContent = "off"; $("buzzText").textContent = "off";
+  }
   $("warnState").textContent = on ? "HEAT WARNING" : "No warning";
   $("warnState").classList.toggle("active", on);
   $("warnBtn").textContent = on ? "Clear heat warning" : "Trigger heat warning";
@@ -647,17 +686,15 @@ function simTick() {
   const wb = wetBulbC(air, sim.rh);
   const wbgt = wbgtC(air, sim.rh, globe);
   onData({ air, rh: sim.rh, globe, wb, wbgt }, sim.speed);
+}
 
-  // Automatic trigger: only acts when the condition changes,
-  // so the manual button still works in between.
-  const hotNow = wbgt >= ALERT_ON_WBGT || exposure >= 100;
-  const safeNow = wbgt <= ALERT_OFF_WBGT && exposure < 100;
-  if (!simAutoAlert && hotNow) {
+// Automatic trigger, driven only by the exposure meter (live and simulate modes).
+// It only acts when the condition changes, so the manual button still works in between.
+function checkAutoAlert() {
+  if (!simAutoAlert && exposure >= ALERT_ON_EXPOSURE) {
     simAutoAlert = true;
-    requestAlert(true, wbgt >= ALERT_ON_WBGT
-      ? "Triggered: WBGT reached " + toF(wbgt).toFixed(0) + " °F"
-      : "Triggered: heat exposure hit 100%");
-  } else if (simAutoAlert && safeNow) {
+    requestAlert(true, `Triggered: heat exposure hit ${ALERT_ON_EXPOSURE}% of the safe limit`);
+  } else if (simAutoAlert && exposure <= ALERT_OFF_EXPOSURE) {
     simAutoAlert = false;
     requestAlert(false);
   }
